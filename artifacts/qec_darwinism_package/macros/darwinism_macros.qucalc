@@ -1,0 +1,85 @@
+# ------------------------------------------------------------
+# QEC–Darwinism macros for QuCalc / RhoQuCalc / QuantumOS rooms
+# ------------------------------------------------------------
+
+# 1. Prepare a single GHZ block (logical |z̄+⟩)
+macro ghz_block
+  H 0
+  CX 0 1
+  CX 0 2
+end
+
+# 2. Prepare N environment qubits in |+⟩
+macro env_prep N
+  for k = 1 to N
+    H e_k
+  end
+end
+
+# 3. Collective pure-dephasing interaction (solvable sector)
+#    θ = g_Z * t
+macro darwin_interact θ N
+  for k = 1 to N
+    RZZ(2*θ) 0 e_k
+    RZZ(2*θ) 1 e_k
+    RZZ(2*θ) 2 e_k
+  end
+end
+
+# 4. Second-order Trotter step (full non-commuting Hamiltonian)
+#    Δt time step, gZ and gX couplings
+macro trotter_step Δt gZ gX N
+  # half Z
+  for k = 1 to N
+    RZZ(gZ*Δt) 0 e_k
+    RZZ(gZ*Δt) 1 e_k
+    RZZ(gZ*Δt) 2 e_k
+  end
+  # full X
+  for k = 1 to N
+    RXX(2*gX*Δt) 0 e_k
+    RXX(2*gX*Δt) 1 e_k
+    RXX(2*gX*Δt) 2 e_k
+  end
+  # half Z
+  for k = 1 to N
+    RZZ(gZ*Δt) 0 e_k
+    RZZ(gZ*Δt) 1 e_k
+    RZZ(gZ*Δt) 2 e_k
+  end
+end
+
+# 5. Full evolution for total time T with n_steps Trotter steps
+macro darwin_evolve T n_steps gZ gX N
+  Δt = T / n_steps
+  for s = 1 to n_steps
+    trotter_step Δt gZ gX N
+  end
+end
+
+# 6. Report the current tradeoff numbers
+#    (classical post-processing of the reduced density matrix)
+macro report_tradeoff η δ
+  # compute Γ_N from the environment overlaps
+  # F = (1 + η + (1-η)*Γ) / 2
+  # R = log((2F-(1+η))/(1-η)) / log(γ*(δ))
+  print "Γ_N =", Γ
+  print "F_L =", F
+  print "R_δ =", R
+end
+
+# 7. Joint three-block recovery (imperfect)
+#    Applies the single-block recovery on each GHZ block with success probability η
+macro joint_shor_recovery η
+  single_block_recovery 0 1 2 η    # block A
+  single_block_recovery 3 4 5 η    # block B
+  single_block_recovery 6 7 8 η    # block C
+end
+
+# 8. One-shot demonstration for a QuantumOS room
+macro demo_darwinism N θ η δ
+  ghz_block
+  env_prep N
+  darwin_interact θ N
+  report_tradeoff η δ
+end
